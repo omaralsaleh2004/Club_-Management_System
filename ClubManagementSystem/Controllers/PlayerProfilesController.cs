@@ -1,5 +1,9 @@
-﻿using Microsoft.AspNetCore.Http;
+﻿using ClubManagementSystem.Data;
+using ClubManagementSystem.Dto;
+using ClubManagementSystem.Model;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace ClubManagementSystem.Controllers
 {
@@ -7,5 +11,148 @@ namespace ClubManagementSystem.Controllers
     [ApiController]
     public class PlayerProfilesController : ControllerBase
     {
+        private readonly DataContext _context;
+        public PlayerProfilesController(DataContext context)
+        {
+            _context = context;
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> GetPlayerProfiles()
+        {
+            var playerProfiles = await _context.PlayerProfiles.ToListAsync();
+
+            var playerProfilesDto = playerProfiles.Select(player => new PlayerProfilesDto
+            {
+                Id = player.Id,
+                JerseyNumber = player.JerseyNumber,
+                PlayerPosition = player.PlayerPosition,
+                DateOfBirth = player.DateOfBirth
+            });
+
+            return Ok(playerProfilesDto);
+
+        }
+
+        [HttpGet("{userId}")]
+        public async Task<IActionResult> GetPlayerProfile(int userId)
+        {
+
+            var userExists = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
+
+            if (userExists == null)
+            {
+                return BadRequest("User Not Found");
+            }
+
+            var playerProfile = await _context.PlayerProfiles.FirstOrDefaultAsync(p => p.UserId == userId);
+
+            if (playerProfile == null)
+            {
+                return BadRequest("Player does not have Profile");
+            }
+            var playerProfilesDto = new PlayerProfilesDto
+            {
+                Id = playerProfile.Id,
+                PlayerPosition = playerProfile.PlayerPosition,
+                DateOfBirth = playerProfile.DateOfBirth,
+                JerseyNumber = playerProfile.JerseyNumber
+            };
+
+            return Ok(playerProfilesDto);
+        }
+
+        [HttpPost("{userId}")]
+        public async Task<IActionResult> CreateProfile([FromBody] CreateProfileDto dto, int userId)
+        {
+            var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
+
+            if (user == null)
+            {
+                return BadRequest("User Not Found");
+            }
+
+            if (dto == null)
+            {
+                return BadRequest("All Fields are required");
+            }
+
+            var existingProfile = await _context.PlayerProfiles
+            .FirstOrDefaultAsync(p => p.UserId == userId);
+
+            if (existingProfile != null)
+            {
+                return BadRequest("User already has a profile");
+            }
+
+            PlayerProfile p = new PlayerProfile();
+            p.PlayerPosition = dto.PlayerPosition;
+            p.JerseyNumber = dto.JerseyNumber;
+            p.DateOfBirth = dto.DateOfBirth;
+            p.UserId = user.Id;
+
+            _context.PlayerProfiles.Add(p);
+
+            await _context.SaveChangesAsync();
+
+            return Ok("Profile Created Successfully");
+        }
+
+        [HttpPut("{userId}")]
+        public async Task<IActionResult> EditProfile([FromBody] CreateProfileDto dto, int userId)
+        {
+            var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
+
+            if (user == null)
+            {
+                return BadRequest("User Not Found");
+            }
+
+            if (dto == null)
+            {
+                return BadRequest("All Fields are required");
+            }
+
+            var profileToEdit = await _context.PlayerProfiles.FirstOrDefaultAsync(p => p.Id == userId);
+
+            if (profileToEdit == null)
+            {
+                return BadRequest("Player Does not have profile");
+            }
+
+            profileToEdit.PlayerPosition = dto.PlayerPosition;
+            profileToEdit.JerseyNumber = dto.JerseyNumber;
+            profileToEdit.DateOfBirth = dto.DateOfBirth;
+
+            _context.PlayerProfiles.Update(profileToEdit);
+
+            await _context.SaveChangesAsync();
+
+            return Ok("Profile Edited Successfully");
+        }
+
+        [HttpDelete("{userId}")]
+        public async Task<IActionResult> DeleteProfile(int userId)
+        {
+            var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
+
+            if (user == null)
+            {
+                return BadRequest("User Not Found");
+            }
+
+            var profileToDelete = await _context.PlayerProfiles.FirstOrDefaultAsync(p => p.User.Id == userId);
+
+            if (profileToDelete == null)
+            {
+                return BadRequest("Player Does not have profile");
+            }
+
+            _context.PlayerProfiles.Remove(profileToDelete);
+
+            await _context.SaveChangesAsync();
+
+            return Ok("Profile Deleted Successfully");
+        }
     }
 }
