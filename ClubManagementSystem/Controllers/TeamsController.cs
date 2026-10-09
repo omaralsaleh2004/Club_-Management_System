@@ -12,7 +12,8 @@ namespace ClubManagementSystem.Controllers
     public class TeamsController : ControllerBase
     {
         private readonly DataContext _context;
-        public TeamsController(DataContext context) {
+        public TeamsController(DataContext context)
+        {
             _context = context;
         }
         [HttpGet]
@@ -33,7 +34,8 @@ namespace ClubManagementSystem.Controllers
         {
             var team = await _context.Teams.FirstOrDefaultAsync(t => t.Id == teamId);
 
-            if (team == null) {
+            if (team == null)
+            {
                 return BadRequest("Team Not Found");
             }
 
@@ -45,6 +47,36 @@ namespace ClubManagementSystem.Controllers
             };
 
             return Ok(teamDto);
+        }
+
+        [HttpGet("{teamId}/details")]
+        public async Task<IActionResult> GetTeamDetails(int teamId)
+        {
+            var teamDetails = await _context.Teams
+                           .Include(u => u.Users)
+                           .ThenInclude(p => p.PlayerProfile)
+                           .FirstOrDefaultAsync(t => t.Id == teamId);
+
+            if (teamDetails == null)
+            {
+                return BadRequest("Team Not Found");
+            }
+
+            var teamDetailsDto = new TeamsDetailsDto
+            {
+                Id = teamId,
+                TeamName = teamDetails.TeamName,
+                Description = teamDetails.Description,
+                Members = teamDetails.Users.Select(u => new TeamMemberDto
+                {
+                    Id = u.Id,
+                    Username = u.UserName,
+                    JerseyNumber = u.PlayerProfile?.JerseyNumber,
+                    PlayerPosition = u.PlayerProfile?.PlayerPosition
+                }).ToList()
+            };
+
+            return Ok(teamDetailsDto);
         }
 
         [HttpPost]
@@ -67,7 +99,7 @@ namespace ClubManagementSystem.Controllers
         }
 
         [HttpPut("{teamId}")]
-        public async Task<IActionResult> EditTeam([FromBody] CreateTeamDto dto , int teamId)
+        public async Task<IActionResult> EditTeam([FromBody] CreateTeamDto dto, int teamId)
         {
             if (dto == null)
             {
@@ -76,7 +108,7 @@ namespace ClubManagementSystem.Controllers
 
             var TeamToUpdate = await _context.Teams.FirstOrDefaultAsync(t => t.Id == teamId);
 
-            if(TeamToUpdate == null)
+            if (TeamToUpdate == null)
             {
                 return BadRequest("Team Not Found");
             }
@@ -95,17 +127,24 @@ namespace ClubManagementSystem.Controllers
         public async Task<IActionResult> DeleteTeam(int teamId)
         {
 
-            var TeamToDelete = await _context.Teams.FirstOrDefaultAsync(t => t.Id == teamId);
+            var TeamToDelete = await _context.Teams.Include(u => u.Users).FirstOrDefaultAsync(t => t.Id == teamId);
 
-            if (TeamToDelete == null) {
-                return BadRequest("Team Not Found");
+            if (TeamToDelete == null)
+            {
+                return NotFound("Team Not Found");
             }
+            try
+            {
+                _context.Teams.Remove(TeamToDelete);
 
-            _context.Teams.Remove(TeamToDelete);
+                await _context.SaveChangesAsync();
 
-            await _context.SaveChangesAsync();
-
-            return Ok("Team Deleted Successfully");
+                return Ok("Team Deleted Successfully");
+            }
+            catch (DbUpdateException)
+            {
+                return Conflict("Cannot delete this team because it has existing matches.");
+            }
         }
     }
 }

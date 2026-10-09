@@ -7,12 +7,12 @@ namespace ClubManagementSystem.Data
     {
         public DataContext(DbContextOptions<DataContext> options) : base(options) { }
 
-        public DbSet<User> Users {  get; set; }
+        public DbSet<User> Users { get; set; }
         public DbSet<Match> Matches { get; set; }
 
         public DbSet<Team> Teams { get; set; }
 
-        public DbSet<PlayerProfile> PlayerProfiles {  get; set; }
+        public DbSet<PlayerProfile> PlayerProfiles { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -33,8 +33,13 @@ namespace ClubManagementSystem.Data
                 .WithOne(u => u.PlayerProfile)
                 .HasForeignKey<PlayerProfile>(p => p.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<User>()
+                .HasOne(u => u.Team)
+                .WithMany(t => t.Users)
+                .OnDelete(DeleteBehavior.SetNull);
         }
-       
+
     }
 }
 

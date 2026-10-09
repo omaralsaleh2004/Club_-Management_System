@@ -10,9 +10,9 @@ namespace ClubManagementSystem.Model
         public string password { get; set; }
         public RoleEnum Role { get; set; }
 
-        public Team Team { get; set; }
+        public Team? Team { get; set; }
 
         public PlayerProfile PlayerProfile { get; set; }
-       
+
     }
 }
