@@ -20,14 +20,17 @@ namespace ClubManagementSystem.Controllers
         [HttpGet]
         public async Task<IActionResult> GetPlayerProfiles()
         {
-            var playerProfiles = await _context.PlayerProfiles.ToListAsync();
+            var playerProfiles = await _context.PlayerProfiles.Include(u => u.User).ThenInclude(t => t.Team).ToListAsync();
 
             var playerProfilesDto = playerProfiles.Select(player => new PlayerProfilesDto
             {
                 Id = player.Id,
+                UserId = player.User.Id,
                 JerseyNumber = player.JerseyNumber,
                 PlayerPosition = player.PlayerPosition,
-                DateOfBirth = player.DateOfBirth
+                DateOfBirth = player.DateOfBirth,
+                UserName = player.User.UserName,
+                TeamName = player.User.Team.TeamName
             });
 
             return Ok(playerProfilesDto);
@@ -45,7 +48,7 @@ namespace ClubManagementSystem.Controllers
                 return BadRequest("User Not Found");
             }
 
-            var playerProfile = await _context.PlayerProfiles.FirstOrDefaultAsync(p => p.UserId == userId);
+            var playerProfile = await _context.PlayerProfiles.Include(u => u.User).ThenInclude(t => t.Team).FirstOrDefaultAsync(p => p.UserId == userId);
 
             if (playerProfile == null)
             {
@@ -54,12 +57,30 @@ namespace ClubManagementSystem.Controllers
             var playerProfilesDto = new PlayerProfilesDto
             {
                 Id = playerProfile.Id,
+                UserId = playerProfile.User.Id,
                 PlayerPosition = playerProfile.PlayerPosition,
                 DateOfBirth = playerProfile.DateOfBirth,
-                JerseyNumber = playerProfile.JerseyNumber
+                JerseyNumber = playerProfile.JerseyNumber,
+                UserName = playerProfile.User.UserName,
+                TeamName = playerProfile.User.Team.TeamName
             };
 
             return Ok(playerProfilesDto);
+        }
+
+        [HttpGet("users-without-profile")]
+        public async Task<IActionResult> GetUsersWithoutProfile()
+        {
+            var users = await _context.Users
+                .Where(u => u.PlayerProfile == null)
+                .Select(u => new UserDto
+                {
+                    Id = u.Id,
+                    UserName = u.UserName
+                })
+                .ToListAsync();
+
+            return Ok(users);
         }
 
         [HttpPost("{userId}")]
