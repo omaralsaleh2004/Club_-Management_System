@@ -17,7 +17,7 @@ namespace ClubManagementSystem.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetMatches([FromQuery] string? search, [FromQuery] string? status)
+        public async Task<IActionResult> GetMatches([FromQuery] string? search, [FromQuery] string? status, [FromQuery] string? sortOrder)
         {
             var query = _context.Matches
                 .Include(h => h.Home)
@@ -54,8 +54,17 @@ namespace ClubManagementSystem.Controllers
                      !m.AwayScore.HasValue));
             }
 
+            // Sort by date
+            if (sortOrder == "Oldest")
+            {
+                query = query.OrderBy(m => m.Date);
+            }
+            else
+            {
+                query = query.OrderByDescending(m => m.Date);
+            }
+
             var matches = await query
-                            .OrderByDescending(m => m.Date)
                             .ToListAsync();
 
             foreach (var match in matches)
