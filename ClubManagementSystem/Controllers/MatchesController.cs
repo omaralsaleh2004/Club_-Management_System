@@ -17,12 +17,46 @@ namespace ClubManagementSystem.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetMatches()
+        public async Task<IActionResult> GetMatches([FromQuery] string? search, [FromQuery] string? status)
         {
-            var matches = await _context.Matches
+            var query = _context.Matches
                 .Include(h => h.Home)
                 .Include(a => a.Away)
-                .ToListAsync();
+                .AsQueryable();
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                query = query.Where(m =>
+                m.Home.TeamName.Contains(search) ||
+                m.Away.TeamName.Contains(search) ||
+                (m.Location != null && m.Location.Contains(search)));
+            }
+
+            if (status == "Completed")
+            {
+                query = query.Where(m =>
+                    m.HomeScore.HasValue &&
+                    m.AwayScore.HasValue);
+            }
+
+            else if (status == "Upcoming")
+            {
+                query = query.Where(m =>
+                    m.Date > DateTime.Now &&
+                    !m.HomeScore.HasValue &&
+                    !m.AwayScore.HasValue);
+            }
+
+            else if (status == "Pending")
+            {
+                query = query.Where(m =>
+                    m.Date <= DateTime.Now &&
+                    (!m.HomeScore.HasValue ||
+                     !m.AwayScore.HasValue));
+            }
+
+            var matches = await query
+                            .OrderByDescending(m => m.Date)
+                            .ToListAsync();
 
             foreach (var match in matches)
             {
@@ -39,11 +73,90 @@ namespace ClubManagementSystem.Controllers
                 HomeScore = m.HomeScore,
                 HomeTeamName = m.Home.TeamName,
                 Location = m.Location,
-                
+
                 Date = m.Date
             });
 
+
             return Ok(matchesDto);
+        }
+
+        [HttpGet("upcoming")]
+        public async Task<IActionResult> GetUpcomingMatch()
+        {
+            var match = await _context.Matches
+                .Where(m =>
+                    m.Date > DateTime.Now &&
+                    !m.HomeScore.HasValue &&
+                    !m.AwayScore.HasValue)
+                .OrderBy(m => m.Date)
+                .Select(m => new MatchesDto
+                {
+                    Id = m.Id,
+                    HomeTeamName = m.Home.TeamName,
+                    AwayTeamName = m.Away.TeamName,
+                    Date = m.Date,
+                    Location = m.Location,
+                    HomeScore = m.HomeScore,
+                    AwayScore = m.AwayScore
+                })
+                .FirstOrDefaultAsync();
+
+            if (match == null)
+            {
+                return NotFound("No upcoming matches found.");
+            }
+
+            return Ok(match);
+        }
+
+        [HttpGet("completed")]
+        public async Task<IActionResult> GetCompletedMatches()
+        {
+            var matches = await _context.Matches
+                .Where(m =>
+                    m.HomeScore.HasValue &&
+                    m.AwayScore.HasValue)
+                .OrderByDescending(m => m.Date)
+                .Select(m => new MatchesDto
+                {
+                    Id = m.Id,
+                    HomeTeamName = m.Home.TeamName,
+                    AwayTeamName = m.Away.TeamName,
+                    Date = m.Date,
+                    Location = m.Location,
+                    HomeScore = m.HomeScore,
+                    AwayScore = m.AwayScore
+                })
+                .ToListAsync();
+
+            return Ok(matches);
+        }
+
+        [HttpGet("live")]
+        public async Task<IActionResult> GetLiveMatches()
+        {
+            var now = DateTime.Now;
+            var matchStart = now.AddMinutes(-90);
+
+            var matches = await _context.Matches
+                .Where(m =>
+                    m.Date <= now &&
+                    m.Date > matchStart &&
+                    !(m.HomeScore.HasValue && m.AwayScore.HasValue))
+                .Select(m => new MatchesDto
+                {
+                    Id = m.Id,
+                    HomeTeamName = m.Home.TeamName,
+                    AwayTeamName = m.Away.TeamName,
+                    HomeScore = m.HomeScore,
+                    AwayScore = m.AwayScore,
+                    Date = m.Date,
+                    Location = m.Location
+                })
+                .ToListAsync();
+
+            return Ok(matches);
         }
 
         [HttpGet("{matchId}")]
@@ -101,9 +214,9 @@ namespace ClubManagementSystem.Controllers
             int? homeScore = null;
             int? awayScore = null;
 
-            if(DateTime.Now > dto.Date)
+            if (DateTime.Now > dto.Date)
             {
-                homeScore = Random.Shared.Next(0 , 11);
+                homeScore = Random.Shared.Next(0, 11);
                 awayScore = Random.Shared.Next(0, 11);
             }
             var match = new Match
@@ -162,7 +275,7 @@ namespace ClubManagementSystem.Controllers
                 homeScore = Random.Shared.Next(0, 11);
                 awayScore = Random.Shared.Next(0, 11);
             }
-            
+
             match.HomeId = dto.HomeId;
             match.AwayId = dto.AwayId;
             match.HomeScore = homeScore;
