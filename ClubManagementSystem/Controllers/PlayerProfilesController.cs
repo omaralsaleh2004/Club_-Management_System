@@ -72,7 +72,7 @@ namespace ClubManagementSystem.Controllers
         public async Task<IActionResult> GetUsersWithoutProfile()
         {
             var users = await _context.Users
-                .Where(u => u.PlayerProfile == null)
+                .Where(u => u.PlayerProfile == null && u.Role == RoleEnum.Player)
                 .Select(u => new UserDto
                 {
                     Id = u.Id,

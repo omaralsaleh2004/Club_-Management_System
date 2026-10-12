@@ -1,7 +1,6 @@
 ﻿using ClubManagementSystem.Data;
 using ClubManagementSystem.Dto;
 using ClubManagementSystem.Model;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -25,6 +24,11 @@ namespace ClubManagementSystem.Controllers
                 .Include(a => a.Away)
                 .ToListAsync();
 
+            foreach (var match in matches)
+            {
+                await GenerateScoresIfMatchFinished(match);
+            }
+
             var matchesDto = matches.Select(m => new MatchesDto
             {
                 Id = m.Id,
@@ -35,6 +39,7 @@ namespace ClubManagementSystem.Controllers
                 HomeScore = m.HomeScore,
                 HomeTeamName = m.Home.TeamName,
                 Location = m.Location,
+                
                 Date = m.Date
             });
 
@@ -53,6 +58,8 @@ namespace ClubManagementSystem.Controllers
             {
                 return BadRequest("Match Not Found");
             }
+
+            await GenerateScoresIfMatchFinished(match);
 
             var matchDto = new MatchesDto
             {
@@ -91,13 +98,20 @@ namespace ClubManagementSystem.Controllers
             {
                 return BadRequest("Home team and away team cannot be the same");
             }
+            int? homeScore = null;
+            int? awayScore = null;
 
+            if(DateTime.Now > dto.Date)
+            {
+                homeScore = Random.Shared.Next(0 , 11);
+                awayScore = Random.Shared.Next(0, 11);
+            }
             var match = new Match
             {
                 HomeId = dto.HomeId,
                 AwayId = dto.AwayId,
-                HomeScore = dto.HomeScore,
-                AwayScore = dto.AwayScore,
+                HomeScore = homeScore,
+                AwayScore = awayScore,
                 Location = dto.Location,
                 Date = dto.Date
             };
@@ -140,10 +154,19 @@ namespace ClubManagementSystem.Controllers
                 return BadRequest("Home team and away team cannot be the same");
             }
 
+            int? homeScore = null;
+            int? awayScore = null;
+
+            if (DateTime.Now > dto.Date)
+            {
+                homeScore = Random.Shared.Next(0, 11);
+                awayScore = Random.Shared.Next(0, 11);
+            }
+            
             match.HomeId = dto.HomeId;
             match.AwayId = dto.AwayId;
-            match.HomeScore = dto.HomeScore;
-            match.AwayScore = dto.AwayScore;
+            match.HomeScore = homeScore;
+            match.AwayScore = awayScore;
             match.Location = dto.Location;
             match.Date = dto.Date;
 
@@ -171,5 +194,19 @@ namespace ClubManagementSystem.Controllers
 
             return Ok("Match deleted successfully");
         }
+
+        private async Task GenerateScoresIfMatchFinished(Match match)
+        {
+            if (DateTime.Now >= match.Date.AddMinutes(90) &&
+                match.HomeScore == null &&
+                match.AwayScore == null)
+            {
+                match.HomeScore = Random.Shared.Next(0, 11);
+                match.AwayScore = Random.Shared.Next(0, 11);
+
+                await _context.SaveChangesAsync();
+            }
+        }
+
     }
 }

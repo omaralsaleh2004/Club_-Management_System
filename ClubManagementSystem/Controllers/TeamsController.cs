@@ -25,7 +25,8 @@ namespace ClubManagementSystem.Controllers
             {
                 Id = t.Id,
                 TeamName = t.TeamName,
-                Description = t.Description
+                Description = t.Description,
+                TeamStadium = t.TeamStadium
             });
             return Ok(teamsDto);
         }
@@ -43,7 +44,8 @@ namespace ClubManagementSystem.Controllers
             {
                 Id = teamId,
                 TeamName = team.TeamName,
-                Description = team.Description
+                Description = team.Description,
+                TeamStadium = team.TeamStadium
             };
 
             return Ok(teamDto);
@@ -90,6 +92,7 @@ namespace ClubManagementSystem.Controllers
             Team team = new Team();
             team.TeamName = dto.TeamName;
             team.Description = dto.Description;
+            team.TeamStadium = dto.TeamStadium;
 
             _context.Teams.Add(team);
 
@@ -115,7 +118,7 @@ namespace ClubManagementSystem.Controllers
 
             TeamToUpdate.TeamName = dto.TeamName;
             TeamToUpdate.Description = dto.Description;
-
+            TeamToUpdate.TeamStadium = dto.TeamStadium;
             _context.Teams.Update(TeamToUpdate);
 
             await _context.SaveChangesAsync();

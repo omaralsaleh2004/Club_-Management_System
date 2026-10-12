@@ -33,7 +33,7 @@ namespace ClubManagementSystem.Migrations
                     b.Property<int>("AwayId")
                         .HasColumnType("int");
 
-                    b.Property<int>("AwayScore")
+                    b.Property<int?>("AwayScore")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("Date")
@@ -42,7 +42,7 @@ namespace ClubManagementSystem.Migrations
                     b.Property<int>("HomeId")
                         .HasColumnType("int");
 
-                    b.Property<int>("HomeScore")
+                    b.Property<int?>("HomeScore")
                         .HasColumnType("int");
 
                     b.Property<string>("Location")
@@ -100,6 +100,10 @@ namespace ClubManagementSystem.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("TeamName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("TeamStadium")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 

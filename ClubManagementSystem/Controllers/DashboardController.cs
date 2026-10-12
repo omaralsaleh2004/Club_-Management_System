@@ -22,7 +22,9 @@ namespace ClubManagementSystem.Controllers
             var stats = new DashboardStatsDto
             {
                 TeamsCount = await _context.Teams.CountAsync(),
-                MatchesCount = await _context.Matches.CountAsync()
+                MatchesCount = await _context.Matches.CountAsync(),
+                PlayersCount = await _context.Users.Where(u => u.Role == RoleEnum.Player)
+                                    .CountAsync()
             };
 
             return Ok(stats);
