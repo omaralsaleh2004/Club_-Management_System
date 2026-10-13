@@ -1,9 +1,11 @@
 ﻿using ClubManagementSystem.Data;
 using ClubManagementSystem.Dto;
 using ClubManagementSystem.Model;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 
 namespace ClubManagementSystem.Controllers
 {
@@ -82,6 +84,7 @@ namespace ClubManagementSystem.Controllers
         }
 
         [HttpPost]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> CreateTeam([FromBody] CreateTeamDto dto)
         {
             if (dto == null)
@@ -102,6 +105,7 @@ namespace ClubManagementSystem.Controllers
         }
 
         [HttpPut("{teamId}")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> EditTeam([FromBody] CreateTeamDto dto, int teamId)
         {
             if (dto == null)
@@ -127,6 +131,7 @@ namespace ClubManagementSystem.Controllers
         }
 
         [HttpDelete("{teamId}")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> DeleteTeam(int teamId)
         {
 
@@ -148,6 +153,62 @@ namespace ClubManagementSystem.Controllers
             {
                 return Conflict("Cannot delete this team because it has existing matches.");
             }
+        }
+
+        [HttpPost("join/{teamId:int}")]
+        [Authorize(Roles = "Player")]
+        public async Task<IActionResult> JoinTeam(int teamId)
+        {
+            var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+            var user = await _context.Users.Include(t => t.Team).FirstOrDefaultAsync(u => u.Id == userId);
+
+            if (user == null)
+            {
+                return NotFound("User not found");
+            }
+
+            if (user.Team != null)
+            {
+                return BadRequest("You already belong to a team.");
+            }
+
+            var team = await _context.Teams.FirstOrDefaultAsync(t => t.Id == teamId);
+
+            if (team == null)
+            {
+                return NotFound("Team not found.");
+            }
+
+            user.Team = team;
+
+            await _context.SaveChangesAsync();
+
+            return Ok("You joined the team successfully");
+        }
+
+        [HttpDelete("leave")]
+        [Authorize(Roles = "Player")]
+        public async Task<IActionResult> LeaveTeam()
+        {
+            var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+            var user = await _context.Users.Include(u => u.Team).FirstOrDefaultAsync(u => u.Id == userId);
+
+            if (user == null)
+            {
+                return NotFound("User not found.");
+            }
+
+            if (user.Team == null)
+            {
+                return BadRequest("You are not a member of any team.");
+            }
+
+            user.Team = null;
+            await _context.SaveChangesAsync();
+
+            return Ok("You have left the team successfully.");
         }
     }
 }

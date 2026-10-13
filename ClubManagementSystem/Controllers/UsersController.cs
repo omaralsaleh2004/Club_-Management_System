@@ -1,6 +1,7 @@
 ﻿using ClubManagementSystem.Data;
 using ClubManagementSystem.Dto;
 using ClubManagementSystem.Model;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -103,7 +104,8 @@ namespace ClubManagementSystem.Controllers
             return Ok("User Edited Successfully");
         }
 
-        [HttpDelete("userId")]
+        [HttpDelete("{userId:int}")]
+        [Authorize(Roles ="Admin")]
         public async Task<IActionResult> DeleteUser(int userId)
         {
 

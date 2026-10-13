@@ -1,6 +1,7 @@
 ﻿using ClubManagementSystem.Data;
 using ClubManagementSystem.Dto;
 using ClubManagementSystem.Model;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -30,7 +31,8 @@ namespace ClubManagementSystem.Controllers
                 PlayerPosition = player.PlayerPosition,
                 DateOfBirth = player.DateOfBirth,
                 UserName = player.User.UserName,
-                TeamName = player.User.Team.TeamName
+                TeamName = player.User.Team != null
+                            ? player.User.Team.TeamName : null
             });
 
             return Ok(playerProfilesDto);
@@ -62,7 +64,8 @@ namespace ClubManagementSystem.Controllers
                 DateOfBirth = playerProfile.DateOfBirth,
                 JerseyNumber = playerProfile.JerseyNumber,
                 UserName = playerProfile.User.UserName,
-                TeamName = playerProfile.User.Team.TeamName
+                TeamName = playerProfile.User.Team != null ?
+                            playerProfile.User.Team.TeamName : null
             };
 
             return Ok(playerProfilesDto);
@@ -84,6 +87,7 @@ namespace ClubManagementSystem.Controllers
         }
 
         [HttpPost("{userId}")]
+        [Authorize(Roles = "Admin,Player")]
         public async Task<IActionResult> CreateProfile([FromBody] CreateProfileDto dto, int userId)
         {
             var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
@@ -120,6 +124,7 @@ namespace ClubManagementSystem.Controllers
         }
 
         [HttpPut("{userId}")]
+        [Authorize(Roles = "Admin,Player")]
         public async Task<IActionResult> EditProfile([FromBody] CreateProfileDto dto, int userId)
         {
             var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
@@ -153,6 +158,7 @@ namespace ClubManagementSystem.Controllers
         }
 
         [HttpDelete("{userId}")]
+        [Authorize(Roles = "Admin , Player")]
         public async Task<IActionResult> DeleteProfile(int userId)
         {
             var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);

@@ -1,6 +1,7 @@
 ﻿using ClubManagementSystem.Data;
 using ClubManagementSystem.Dto;
 using ClubManagementSystem.Model;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -200,6 +201,7 @@ namespace ClubManagementSystem.Controllers
         }
 
         [HttpPost]
+        [Authorize(Roles ="Admin,Coach")]
         public async Task<IActionResult> CreateMatch([FromBody] CreateMatchDto dto)
         {
             var homeTeam = await _context.Teams.FirstOrDefaultAsync(t => t.Id == dto.HomeId);
@@ -247,6 +249,7 @@ namespace ClubManagementSystem.Controllers
         }
 
         [HttpPut("{matchId}")]
+        [Authorize(Roles = "Admin,Coach")]
         public async Task<IActionResult> EditMatch([FromBody] CreateMatchDto dto, int matchId)
         {
             var match = await _context.Matches.FirstOrDefaultAsync(m => m.Id == matchId);
@@ -300,6 +303,7 @@ namespace ClubManagementSystem.Controllers
         }
 
         [HttpDelete("{id}")]
+        [Authorize(Roles ="Admin")]
         public async Task<IActionResult> DeleteMatch(int id)
         {
             var match = await _context.Matches
