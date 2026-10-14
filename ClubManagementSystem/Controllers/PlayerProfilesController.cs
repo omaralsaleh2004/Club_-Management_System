@@ -200,7 +200,7 @@ namespace ClubManagementSystem.Controllers
                 return BadRequest("All Fields are required");
             }
 
-            var profileToEdit = await _context.PlayerProfiles.FirstOrDefaultAsync(p => p.Id == userId);
+            var profileToEdit = await _context.PlayerProfiles.FirstOrDefaultAsync(p => p.UserId == userId);
 
             if (profileToEdit == null)
             {
