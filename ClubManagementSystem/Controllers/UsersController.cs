@@ -4,6 +4,7 @@ using ClubManagementSystem.Model;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 
 namespace ClubManagementSystem.Controllers
 {
@@ -40,7 +41,7 @@ namespace ClubManagementSystem.Controllers
         {
             var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
 
-            if(user == null)
+            if (user == null)
             {
                 return BadRequest("User Not Found");
             }
@@ -60,7 +61,7 @@ namespace ClubManagementSystem.Controllers
         [HttpPost]
         public async Task<IActionResult> CreateUser([FromBody] CreateUserDto dto)
         {
-           if(dto == null)
+            if (dto == null)
             {
                 return BadRequest("All Fields are required");
             }
@@ -79,7 +80,7 @@ namespace ClubManagementSystem.Controllers
         }
 
         [HttpPut("userId")]
-        public async Task<IActionResult> EditUser([FromBody] CreateUserDto dto , int userId)
+        public async Task<IActionResult> EditUser([FromBody] CreateUserDto dto, int userId)
         {
             if (dto == null)
             {
@@ -88,7 +89,7 @@ namespace ClubManagementSystem.Controllers
 
             var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
 
-           if(user == null)
+            if (user == null)
             {
                 return BadRequest("User Not Found");
             }
@@ -105,7 +106,7 @@ namespace ClubManagementSystem.Controllers
         }
 
         [HttpDelete("{userId:int}")]
-        [Authorize(Roles ="Admin")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> DeleteUser(int userId)
         {
 
@@ -120,6 +121,33 @@ namespace ClubManagementSystem.Controllers
             await _context.SaveChangesAsync();
 
             return Ok("User Deleted Successfully");
+        }
+
+        [HttpGet("me")]
+        [Authorize(Roles = "Player")]
+        public async Task<IActionResult> GetCurrentUser()
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            if (userId == null)
+            {
+                return Unauthorized();
+            }
+
+            var user = await _context.Users
+                .Where(u => u.Id == int.Parse(userId))
+                .Select(u => new CurrentUserDto
+                {
+                    UserId = u.Id,
+                    TeamId = u.Team != null ? u.Team.Id : null
+                }).FirstOrDefaultAsync();
+
+            if (user == null)
+            {
+                return NotFound("User not found.");
+            }
+
+            return Ok(user);
         }
     }
 }

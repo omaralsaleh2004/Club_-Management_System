@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 
 namespace ClubManagementSystem.Controllers
 {
@@ -71,6 +72,47 @@ namespace ClubManagementSystem.Controllers
             return Ok(playerProfilesDto);
         }
 
+        [HttpGet("me")]
+        [Authorize(Roles = "Player")]
+        public async Task<IActionResult> GetMyProfile()
+        {
+            var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            if (userIdClaim == null)
+            {
+                return Unauthorized();
+            }
+
+            int userId = int.Parse(userIdClaim);
+
+            var userExists = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
+
+            if (userExists == null)
+            {
+                return BadRequest("User Not Found");
+            }
+
+            var playerProfile = await _context.PlayerProfiles.Include(u => u.User).ThenInclude(t => t.Team).FirstOrDefaultAsync(p => p.UserId == userId);
+
+            if (playerProfile == null)
+            {
+                return BadRequest("Player does not have Profile");
+            }
+            var playerProfilesDto = new PlayerProfilesDto
+            {
+                Id = playerProfile.Id,
+                UserId = playerProfile.User.Id,
+                PlayerPosition = playerProfile.PlayerPosition,
+                DateOfBirth = playerProfile.DateOfBirth,
+                JerseyNumber = playerProfile.JerseyNumber,
+                UserName = playerProfile.User.UserName,
+                TeamName = playerProfile.User.Team != null ?
+                            playerProfile.User.Team.TeamName : null
+            };
+
+            return Ok(playerProfilesDto);
+        }
+
         [HttpGet("users-without-profile")]
         public async Task<IActionResult> GetUsersWithoutProfile()
         {
@@ -86,10 +128,20 @@ namespace ClubManagementSystem.Controllers
             return Ok(users);
         }
 
-        [HttpPost("{userId}")]
-        [Authorize(Roles = "Admin,Player")]
-        public async Task<IActionResult> CreateProfile([FromBody] CreateProfileDto dto, int userId)
+        [HttpPost]
+        [Authorize(Roles = "Player")]
+        public async Task<IActionResult> CreateProfile([FromBody] CreateProfileDto dto)
         {
+            var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+
+            if (userIdClaim == null)
+            {
+                return Unauthorized();
+            }
+
+            int userId = int.Parse(userIdClaim);
+
             var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
 
             if (user == null)
@@ -123,10 +175,19 @@ namespace ClubManagementSystem.Controllers
             return Ok("Profile Created Successfully");
         }
 
-        [HttpPut("{userId}")]
-        [Authorize(Roles = "Admin,Player")]
-        public async Task<IActionResult> EditProfile([FromBody] CreateProfileDto dto, int userId)
+        [HttpPut]
+        [Authorize(Roles = "Player")]
+        public async Task<IActionResult> EditProfile([FromBody] CreateProfileDto dto)
         {
+            var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            if (userIdClaim == null)
+            {
+                return Unauthorized();
+            }
+
+            int userId = int.Parse(userIdClaim);
+
             var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
 
             if (user == null)
@@ -157,10 +218,19 @@ namespace ClubManagementSystem.Controllers
             return Ok("Profile Edited Successfully");
         }
 
-        [HttpDelete("{userId}")]
-        [Authorize(Roles = "Admin , Player")]
-        public async Task<IActionResult> DeleteProfile(int userId)
+        [HttpDelete]
+        [Authorize(Roles = "Player")]
+        public async Task<IActionResult> DeleteProfile()
         {
+            var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            if (userIdClaim == null)
+            {
+                return Unauthorized();
+            }
+
+            int userId = int.Parse(userIdClaim);
+
             var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
 
             if (user == null)

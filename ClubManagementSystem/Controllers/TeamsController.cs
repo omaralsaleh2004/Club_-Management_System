@@ -143,6 +143,10 @@ namespace ClubManagementSystem.Controllers
             }
             try
             {
+                foreach (var member in TeamToDelete.Users)
+                {
+                    member.Team = null;
+                }
                 _context.Teams.Remove(TeamToDelete);
 
                 await _context.SaveChangesAsync();
