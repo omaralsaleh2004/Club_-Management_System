@@ -18,8 +18,20 @@ namespace ClubManagementSystem.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetMatches([FromQuery] string? search, [FromQuery] string? status, [FromQuery] string? sortOrder)
+        public async Task<IActionResult> GetMatches(
+            [FromQuery] int pageNumber = 1,
+            [FromQuery] int pageSize = 5,
+            [FromQuery] string? search = null,
+            [FromQuery] string? status = null,
+            [FromQuery] string? sortOrder = null)
         {
+            pageSize = Math.Min(pageSize, 5);
+
+            if (pageNumber < 1 || pageSize < 1)
+            {
+                return BadRequest("Page number and page size must be greater than 0.");
+            }
+
             var query = _context.Matches
                 .Include(h => h.Home)
                 .Include(a => a.Away)
@@ -65,7 +77,11 @@ namespace ClubManagementSystem.Controllers
                 query = query.OrderByDescending(m => m.Date);
             }
 
+            var totalCount = await query.CountAsync();
+
             var matches = await query
+                            .Skip((pageNumber - 1) * pageSize)
+                            .Take(pageSize)
                             .ToListAsync();
 
             foreach (var match in matches)
@@ -83,12 +99,18 @@ namespace ClubManagementSystem.Controllers
                 HomeScore = m.HomeScore,
                 HomeTeamName = m.Home.TeamName,
                 Location = m.Location,
-
                 Date = m.Date
-            });
+            }).ToList();
 
+            var result = new PagedResponse<MatchesDto>
+            {
+                Items = matchesDto,
+                pageNumber = pageNumber,
+                pageSize = pageSize,
+                totalCount = totalCount
+            };
 
-            return Ok(matchesDto);
+            return Ok(result);
         }
 
         [HttpGet("upcoming")]
@@ -144,29 +166,54 @@ namespace ClubManagementSystem.Controllers
         }
 
         [HttpGet("live")]
-        public async Task<IActionResult> GetLiveMatches()
+        public async Task<IActionResult> GetLiveMatches(int pageNumber = 1, int pageSize = 3)
         {
+            pageSize = Math.Min(pageSize, 3);
+
+            if (pageNumber < 1 || pageSize < 1)
+            {
+                return BadRequest("Page number and page size must be greater than 0.");
+            }
+
+
             var now = DateTime.Now;
             var matchStart = now.AddMinutes(-90);
 
-            var matches = await _context.Matches
+            var query = _context.Matches
                 .Where(m =>
                     m.Date <= now &&
                     m.Date > matchStart &&
-                    !(m.HomeScore.HasValue && m.AwayScore.HasValue))
-                .Select(m => new MatchesDto
-                {
-                    Id = m.Id,
-                    HomeTeamName = m.Home.TeamName,
-                    AwayTeamName = m.Away.TeamName,
-                    HomeScore = m.HomeScore,
-                    AwayScore = m.AwayScore,
-                    Date = m.Date,
-                    Location = m.Location
-                })
-                .ToListAsync();
+                    !(m.HomeScore.HasValue && m.AwayScore.HasValue)).AsQueryable();
 
-            return Ok(matches);
+            var totalCount = await query.CountAsync();
+
+            var mathces = await query
+                  .OrderByDescending(m => m.Date)
+                  .Skip((pageNumber - 1) * pageSize)
+                  .Take(pageSize)
+                  .Select(m => new MatchesDto
+                  {
+                      Id = m.Id,
+                      HomeTeamName = m.Home.TeamName,
+                      AwayTeamName = m.Away.TeamName,
+                      HomeScore = m.HomeScore,
+                      AwayScore = m.AwayScore,
+                      Date = m.Date,
+                      Location = m.Location,
+                      AwayId = m.AwayId,
+                      HomeId = m.HomeId
+                  })
+                  .ToListAsync();
+
+            var result = new PagedResponse<MatchesDto>
+            {
+                Items = mathces,
+                pageNumber = pageNumber,
+                pageSize = pageSize,
+                totalCount = totalCount
+            };
+
+            return Ok(result);
         }
 
         [HttpGet("{matchId}")]
@@ -201,7 +248,7 @@ namespace ClubManagementSystem.Controllers
         }
 
         [HttpPost]
-        [Authorize(Roles ="Admin,Coach")]
+        [Authorize(Roles = "Admin,Coach")]
         public async Task<IActionResult> CreateMatch([FromBody] CreateMatchDto dto)
         {
             var homeTeam = await _context.Teams.FirstOrDefaultAsync(t => t.Id == dto.HomeId);
@@ -303,7 +350,7 @@ namespace ClubManagementSystem.Controllers
         }
 
         [HttpDelete("{id}")]
-        [Authorize(Roles ="Admin")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> DeleteMatch(int id)
         {
             var match = await _context.Matches
