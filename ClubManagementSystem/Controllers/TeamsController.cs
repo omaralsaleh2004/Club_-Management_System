@@ -19,9 +19,33 @@ namespace ClubManagementSystem.Controllers
             _context = context;
         }
         [HttpGet]
-        public async Task<IActionResult> GetAllTeam()
+        public async Task<IActionResult> GetAllTeam(
+              int pageSize = 5
+            , int pageNumber = 1
+            , string? search = null)
         {
-            var teams = await _context.Teams.ToListAsync();
+            pageSize = Math.Min(pageSize, 5);
+
+            if (pageNumber < 1 || pageSize < 1)
+            {
+                return BadRequest("Page number and page size must be greater than 0.");
+            }
+
+            var query = _context.Teams.AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                query = query.Where(t => t.TeamName.ToLower().Contains(search.Trim().ToLower())
+                 || t.Description.ToLower().Contains(search.Trim().ToLower())
+                 );
+            }
+
+            int totalCount = await query.CountAsync();
+
+            var teams = await query
+                                  .Skip((pageNumber - 1) * pageSize)
+                                  .Take(pageSize)
+                                  .ToListAsync();
 
             var teamsDto = teams.Select(t => new TeamsDto
             {
@@ -29,9 +53,20 @@ namespace ClubManagementSystem.Controllers
                 TeamName = t.TeamName,
                 Description = t.Description,
                 TeamStadium = t.TeamStadium
-            });
-            return Ok(teamsDto);
+            }).ToList();
+
+
+            var result = new PagedResponse<TeamsDto>
+            {
+                Items = teamsDto,
+                pageNumber = pageNumber,
+                pageSize = pageSize,
+                totalCount = totalCount
+            };
+
+            return Ok(result);
         }
+
         [HttpGet("{teamId}")]
         public async Task<IActionResult> GetTeam(int teamId)
         {
