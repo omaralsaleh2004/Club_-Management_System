@@ -20,9 +20,23 @@ namespace ClubManagementSystem.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetPlayerProfiles()
+        public async Task<IActionResult> GetPlayerProfiles(int pageSize = 5, int pageNumber = 1)
         {
-            var playerProfiles = await _context.PlayerProfiles.Include(u => u.User).ThenInclude(t => t.Team).ToListAsync();
+            pageSize = Math.Min(pageSize, 5);
+
+            if (pageNumber < 1 || pageSize < 1)
+            {
+                return BadRequest("Page number and page size must be greater than 0.");
+            }
+
+            var query = _context.PlayerProfiles.Include(u => u.User).ThenInclude(t => t.Team).AsQueryable();
+
+            int totalCount = await query.CountAsync();
+
+            var playerProfiles = await query
+                                           .Skip((pageNumber - 1) * pageSize)
+                                           .Take(pageSize)
+                                           .ToListAsync();
 
             var playerProfilesDto = playerProfiles.Select(player => new PlayerProfilesDto
             {
@@ -34,9 +48,17 @@ namespace ClubManagementSystem.Controllers
                 UserName = player.User.UserName,
                 TeamName = player.User.Team != null
                             ? player.User.Team.TeamName : null
-            });
+            }).ToList();
 
-            return Ok(playerProfilesDto);
+            var result = new PagedResponse<PlayerProfilesDto>
+            {
+                Items = playerProfilesDto,
+                pageNumber = pageNumber,
+                pageSize = pageSize,
+                totalCount = totalCount
+            };
+
+            return Ok(result);
 
         }
 
