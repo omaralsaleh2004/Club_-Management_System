@@ -58,51 +58,63 @@ namespace ClubManagementSystem.Controllers
             return Ok(userDto);
         }
 
-        [HttpPost]
-        public async Task<IActionResult> CreateUser([FromBody] CreateUserDto dto)
+        [HttpPost("manage-users/{userId}/role")]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> ManageUserRoles(int userId, [FromBody] ManageUserRoleDto request)
         {
-            if (dto == null)
-            {
-                return BadRequest("All Fields are required");
-            }
+            int currentUserId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
-            User user = new User();
-
-            user.UserName = dto.UserName;
-            user.email = dto.email;
-            user.password = dto.password;
-            user.Role = RoleEnum.Player;
-
-            _context.Users.Add(user);
-            await _context.SaveChangesAsync();
-
-            return Ok("User Created Successfully");
-        }
-
-        [HttpPut("userId")]
-        public async Task<IActionResult> EditUser([FromBody] CreateUserDto dto, int userId)
-        {
-            if (dto == null)
-            {
-                return BadRequest("All Fields are required");
-            }
-
-            var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
+            var user = await _context.Users.Include(t => t.Team).FirstOrDefaultAsync(u => u.Id == userId);
 
             if (user == null)
             {
-                return BadRequest("User Not Found");
+                return NotFound("User Not Found");
             }
 
-            user.UserName = dto.UserName;
-            user.email = dto.email;
-            user.password = dto.password;
-            user.Role = RoleEnum.Player;
+            if (user.Id == currentUserId)
+            {
+                return BadRequest("You cannot change your own role.");
+            }
 
-            _context.Users.Update(user);
+            if (!Enum.IsDefined(typeof(RoleEnum), request.NewRole))
+            {
+                return BadRequest("Invalid role specified.");
+            }
+
+            if (user.Role == RoleEnum.Admin)
+            {
+                return BadRequest("You cannot change the role of an admin user.");
+            }
+
+            user.Role = request.NewRole;
+
+            if (request.NewRole == RoleEnum.Admin || request.NewRole == RoleEnum.Coach)
+            {
+                user.Team = null;
+            }
+
             await _context.SaveChangesAsync();
 
-            return Ok("User Edited Successfully");
+            return Ok("User Role Updated Successfully");
+        }
+
+        [HttpGet("manageable-users")]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> GetManageableUsers()
+        {
+            var currentAdminId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+
+            var users = await _context.Users
+                     .Where(u => u.Id != currentAdminId && u.Role != RoleEnum.Admin)
+                     .Select(u => new ManageUserDto
+                     {
+                         Id = u.Id,
+                         UserName = u.UserName,
+                         Email = u.email,
+                         Role = u.Role
+                     }).ToListAsync();
+
+            return Ok(users);
         }
 
         [HttpDelete("{userId:int}")]
@@ -115,6 +127,12 @@ namespace ClubManagementSystem.Controllers
             if (user == null)
             {
                 return BadRequest("User Not Found");
+            }
+
+
+            if (user.Role == RoleEnum.Admin)
+            {
+                return BadRequest("You can not delete admin");
             }
 
             _context.Users.Remove(user);
