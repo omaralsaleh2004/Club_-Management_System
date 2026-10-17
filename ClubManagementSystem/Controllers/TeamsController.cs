@@ -88,6 +88,21 @@ namespace ClubManagementSystem.Controllers
             return Ok(teamDto);
         }
 
+        [HttpGet("options")]
+        public async Task<IActionResult> GetTeamOptions()
+        {
+            var teams = await _context.Teams
+                            .OrderBy(team => team.TeamName)
+                            .Select(team => new TeamOptionsDto
+                            {
+                                Id = team.Id,
+                                TeamName = team.TeamName,
+                                TeamStadium = team.TeamStadium
+                            }).ToListAsync();
+
+            return Ok(teams);
+        }
+
         [HttpGet("{teamId}/details")]
         public async Task<IActionResult> GetTeamDetails(int teamId)
         {
