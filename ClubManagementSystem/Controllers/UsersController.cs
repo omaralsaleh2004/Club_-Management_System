@@ -4,6 +4,7 @@ using ClubManagementSystem.Model;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.VisualBasic;
 using System.Security.Claims;
 
 namespace ClubManagementSystem.Controllers
@@ -100,21 +101,45 @@ namespace ClubManagementSystem.Controllers
 
         [HttpGet("manageable-users")]
         [Authorize(Roles = "Admin")]
-        public async Task<IActionResult> GetManageableUsers()
+        public async Task<IActionResult> GetManageableUsers(int pageNumber = 1, int pageSize = 5)
         {
             var currentAdminId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
 
-            var users = await _context.Users
-                     .Where(u => u.Id != currentAdminId && u.Role != RoleEnum.Admin)
-                     .Select(u => new ManageUserDto
-                     {
-                         Id = u.Id,
-                         UserName = u.UserName,
-                         Email = u.email,
-                         Role = u.Role
-                     }).ToListAsync();
+            pageSize = Math.Min(pageSize, 5);
 
-            return Ok(users);
+            if (pageNumber < 1 || pageSize < 1)
+            {
+                return BadRequest("Page number and page size must be greater than or equal to 1.");
+            }
+
+            var query = _context.Users
+                            .Where(u => u.Id != currentAdminId && u.Role != RoleEnum.Admin)
+                            .AsQueryable();
+
+            var totalCount = await query.CountAsync();
+
+
+            var users = await query.
+                                Skip((pageNumber - 1) * pageSize)
+                                .Take(pageSize)
+                                .ToListAsync();
+            var usersDto = users.Select(u => new ManageUserDto
+            {
+                Id = u.Id,
+                UserName = u.UserName,
+                Email = u.email,
+                Role = u.Role
+            }).ToList();
+
+            var result = new PagedResponse<ManageUserDto>
+            {
+                Items = usersDto,
+                totalCount = totalCount,
+                pageNumber = pageNumber,
+                pageSize = pageSize
+            };
+
+            return Ok(result);
         }
 
         [HttpDelete("{userId:int}")]
