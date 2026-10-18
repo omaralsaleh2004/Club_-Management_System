@@ -29,7 +29,7 @@ namespace ClubManagementSystem.Controllers
                 return BadRequest("Page number and page size must be greater than 0.");
             }
 
-            var query = _context.PlayerProfiles.Include(u => u.User).ThenInclude(t => t.Team).AsQueryable();
+            var query = _context.PlayerProfiles.Include(u => u.User).ThenInclude(t => t.Team).Where(u => u.User.Role == RoleEnum.Player).AsQueryable();
 
             int totalCount = await query.CountAsync();
 
