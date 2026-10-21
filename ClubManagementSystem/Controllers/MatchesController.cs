@@ -4,6 +4,7 @@ using ClubManagementSystem.Model;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 
 namespace ClubManagementSystem.Controllers
 {
@@ -246,6 +247,79 @@ namespace ClubManagementSystem.Controllers
 
             return Ok(matchDto);
         }
+
+        [HttpGet("my-matches")]
+        [Authorize(Roles ="Player")]
+        public async Task<IActionResult> GetMyMathces(int pageNumber = 1, int pageSize = 5)
+        {
+
+            var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            if (userIdClaim == null)
+            {
+                return Unauthorized("Unauthorized");
+            }
+
+            var userId = int.Parse(userIdClaim);
+
+            var user = await _context.Users.Include(t => t.Team).FirstOrDefaultAsync(u => u.Id == userId);
+
+            if (user == null)
+            {
+                return NotFound("User not found.");
+
+            }
+
+            if (user.Team == null)
+            {
+                return NotFound("You are not assigned to a team.");
+            }
+            pageSize = Math.Min(5, pageSize);
+
+            if (pageNumber < 1 || pageSize < 1)
+            {
+                return BadRequest("Page number and Page size must be greater than 1");
+            }
+
+            var userMatchesQuery = _context.Matches
+                .Include(m => m.Home)
+                .Include(m=>m.Away)
+                .Where(m => m.HomeId == user.Team.Id || m.AwayId == user.Team.Id)
+                .OrderBy(m => m.Date)
+                .AsQueryable();
+
+            int totalCount = await userMatchesQuery.CountAsync();
+
+            var userMatchesFetch = await userMatchesQuery
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+
+            var userMatchesDto = userMatchesFetch.Select(m => new MatchesDto
+            {
+                Id = m.Id,
+                HomeId = m.HomeId,
+                AwayId = m.AwayId,
+                HomeScore = m.HomeScore,
+                AwayScore = m.AwayScore,
+                HomeTeamName = m.Home.TeamName,
+                AwayTeamName = m.Away.TeamName,
+                Date = m.Date,
+                Location = m.Location
+            }).ToList();
+
+            var pagedResponse = new PagedResponse<MatchesDto>
+            {
+                Items = userMatchesDto,
+                pageNumber = pageNumber,
+                pageSize = pageSize,
+                totalCount = totalCount
+            };
+
+            return Ok(pagedResponse);
+        }
+
 
         [HttpPost]
         [Authorize(Roles = "Admin,Coach")]

@@ -48,19 +48,7 @@ namespace ClubManagementSystem.Controllers
             _context.Users.Add(user);
             await _context.SaveChangesAsync();
 
-            var token = GenerateJwtToken(user);
-
-            var response = new AuthResponseDto
-            {
-                Token = token,
-                Id = user.Id,
-                UserName = user.UserName,
-                Email = user.email,
-                Role = user.Role.ToString()
-            };
-
-
-            return Ok(response);
+            return Ok("User registered successfully");
         }
 
         [HttpPost("login")]

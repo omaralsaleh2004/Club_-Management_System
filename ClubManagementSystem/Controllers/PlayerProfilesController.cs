@@ -253,7 +253,7 @@ namespace ClubManagementSystem.Controllers
 
             int userId = int.Parse(userIdClaim);
 
-            var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
+            var user = await _context.Users.Include(t => t.Team).FirstOrDefaultAsync(u => u.Id == userId);
 
             if (user == null)
             {
@@ -265,6 +265,14 @@ namespace ClubManagementSystem.Controllers
             if (profileToDelete == null)
             {
                 return BadRequest("Player Does not have profile");
+            }
+
+            var hasTeam = await _context.PlayerProfiles
+                .FirstOrDefaultAsync(p => p.UserId == userId);
+
+            if (hasTeam != null)
+            {
+                user.Team = null;
             }
 
             _context.PlayerProfiles.Remove(profileToDelete);

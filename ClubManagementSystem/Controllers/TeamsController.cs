@@ -88,6 +88,44 @@ namespace ClubManagementSystem.Controllers
             return Ok(teamDto);
         }
 
+        [HttpGet("my-team")]
+        [Authorize(Roles = "Player")]
+        public async Task<IActionResult> GetMyTeam()
+        {
+            var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            if (userIdClaim == null)
+            {
+                return Unauthorized("Unauthorized");
+            }
+
+            var userId = int.Parse(userIdClaim);
+
+            var user = await _context.Users
+                .Include(u => u.Team)
+                .FirstOrDefaultAsync(u => u.Id == userId);
+
+            if (user == null)
+            {
+                return NotFound("User not found.");
+            }
+
+            if (user.Team == null)
+            {
+                return NotFound("You are not assigned to a team.");
+            }
+
+            var userTeamDto = new TeamsDto
+            {
+                Id = user.Team.Id,
+                Description = user.Team.Description,
+                TeamName = user.Team.TeamName,
+                TeamStadium = user.Team.TeamStadium
+            };
+
+            return Ok(userTeamDto);
+        }
+
         [HttpGet("options")]
         public async Task<IActionResult> GetTeamOptions()
         {
@@ -215,7 +253,7 @@ namespace ClubManagementSystem.Controllers
         {
             var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
-            var user = await _context.Users.Include(t => t.Team).FirstOrDefaultAsync(u => u.Id == userId);
+            var user = await _context.Users.Include(t => t.Team).Include(p =>p.PlayerProfile).FirstOrDefaultAsync(u => u.Id == userId);
 
             if (user == null)
             {
@@ -225,6 +263,10 @@ namespace ClubManagementSystem.Controllers
             if (user.Team != null)
             {
                 return BadRequest("You already belong to a team.");
+            }
+            if(user.PlayerProfile == null)
+            {
+                return BadRequest("You need to create a profile so you can join a team");
             }
 
             var team = await _context.Teams.FirstOrDefaultAsync(t => t.Id == teamId);
